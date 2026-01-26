@@ -1,0 +1,110 @@
+import notifee, {
+  AndroidImportance,
+  TriggerType,
+  TimestampTrigger,
+  AndroidCategory,
+  AuthorizationStatus,
+} from '@notifee/react-native';
+import {Platform} from 'react-native';
+import {Alarm} from '../types/alarm';
+import {formatTime} from '../utils/dateUtils';
+
+const CHANNEL_ID = 'alarm-channel';
+
+export async function createNotificationChannel(): Promise<void> {
+  if (Platform.OS === 'android') {
+    await notifee.createChannel({
+      id: CHANNEL_ID,
+      name: '알람',
+      importance: AndroidImportance.HIGH,
+      sound: 'default',
+      vibration: true,
+    });
+  }
+}
+
+export async function requestPermissions(): Promise<boolean> {
+  const settings = await notifee.requestPermission();
+
+  if (settings.authorizationStatus === AuthorizationStatus.DENIED) {
+    return false;
+  }
+
+  return true;
+}
+
+export async function checkPermissions(): Promise<boolean> {
+  const settings = await notifee.getNotificationSettings();
+  return settings.authorizationStatus >= AuthorizationStatus.AUTHORIZED;
+}
+
+export async function scheduleAlarmNotification(alarm: Alarm): Promise<void> {
+  if (!alarm.isEnabled) {
+    return;
+  }
+
+  const triggerDate = new Date(alarm.nextTriggerDate);
+
+  // Don't schedule if the date is in the past
+  if (triggerDate <= new Date()) {
+    return;
+  }
+
+  const trigger: TimestampTrigger = {
+    type: TriggerType.TIMESTAMP,
+    timestamp: triggerDate.getTime(),
+    alarmManager: {
+      allowWhileIdle: true,
+    },
+  };
+
+  const timeString = formatTime(alarm.time.hour, alarm.time.minute);
+  const title = alarm.label || '알람';
+  const body = `${timeString} - ${alarm.cycleDays}일 주기 알람`;
+
+  await notifee.createTriggerNotification(
+    {
+      id: alarm.id,
+      title,
+      body,
+      android: {
+        channelId: CHANNEL_ID,
+        importance: AndroidImportance.HIGH,
+        category: AndroidCategory.ALARM,
+        sound: 'default',
+        pressAction: {
+          id: 'default',
+        },
+        fullScreenAction: {
+          id: 'default',
+        },
+      },
+      ios: {
+        sound: 'default',
+        critical: true,
+        interruptionLevel: 'timeSensitive',
+      },
+    },
+    trigger,
+  );
+}
+
+export async function cancelAlarmNotification(alarmId: string): Promise<void> {
+  await notifee.cancelNotification(alarmId);
+}
+
+export async function cancelAllNotifications(): Promise<void> {
+  await notifee.cancelAllNotifications();
+}
+
+export async function rescheduleAllAlarms(alarms: Alarm[]): Promise<void> {
+  // Cancel all existing notifications first
+  await cancelAllNotifications();
+
+  // Schedule enabled alarms
+  for (const alarm of alarms) {
+    if (alarm.isEnabled) {
+      await scheduleAlarmNotification(alarm);
+    }
+  }
+}
