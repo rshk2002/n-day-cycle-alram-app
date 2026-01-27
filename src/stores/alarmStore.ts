@@ -13,6 +13,8 @@ interface AlarmState {
   deleteAlarm: (id: string) => void;
   toggleAlarm: (id: string) => void;
   updateNextTrigger: (id: string) => void;
+  setSnooze: (id: string, minutes: number) => void;
+  clearSnooze: (id: string) => void;
 }
 
 const persistAlarms = async (alarms: Alarm[]) => {
@@ -128,7 +130,36 @@ export const useAlarmStore = create<AlarmState>((set, get) => ({
         if (alarm.id === id) {
           const currentDate = new Date(alarm.nextTriggerDate);
           const nextDate = calculateNextCycleDate(currentDate, alarm.cycleDays);
-          return {...alarm, nextTriggerDate: nextDate.toISOString()};
+          return {...alarm, nextTriggerDate: nextDate.toISOString(), snoozeUntil: undefined};
+        }
+        return alarm;
+      });
+      persistAlarms(newAlarms);
+      return {alarms: newAlarms};
+    });
+  },
+
+  setSnooze: (id: string, minutes: number) => {
+    set(state => {
+      const snoozeTime = new Date();
+      snoozeTime.setMinutes(snoozeTime.getMinutes() + minutes);
+
+      const newAlarms = state.alarms.map(alarm => {
+        if (alarm.id === id) {
+          return {...alarm, snoozeUntil: snoozeTime.toISOString()};
+        }
+        return alarm;
+      });
+      persistAlarms(newAlarms);
+      return {alarms: newAlarms};
+    });
+  },
+
+  clearSnooze: (id: string) => {
+    set(state => {
+      const newAlarms = state.alarms.map(alarm => {
+        if (alarm.id === id) {
+          return {...alarm, snoozeUntil: undefined};
         }
         return alarm;
       });

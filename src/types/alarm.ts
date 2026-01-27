@@ -9,6 +9,7 @@ export interface Alarm {
   isEnabled: boolean;
   label?: string;
   createdAt: string;
+  snoozeUntil?: string; // ISO string - if set, alarm is snoozed until this time
 }
 
 export interface AlarmFormData {
