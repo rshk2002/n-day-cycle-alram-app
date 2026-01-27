@@ -310,6 +310,46 @@ You've successfully run and modified your React Native App. :partying_face:
 - If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
 - If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
 
+---
+
+## 개발 모드 (DEV_MODE)
+
+주기 알람 테스트를 위해 개발 모드를 지원합니다. 개발 모드에서는 주기 단위가 "일" 대신 "분"으로 동작합니다.
+
+### 동작 방식
+
+| 모드 | 주기 단위 | 예시 (3주기 알람) |
+|------|----------|------------------|
+| 개발 모드 (DEV_MODE=true) | 분 | 3분마다 알람 |
+| 프로덕션 (DEV_MODE=false) | 일 | 3일마다 알람 |
+
+### 자동 전환
+
+기본적으로 React Native의 `__DEV__` 변수를 사용하여 자동 전환됩니다:
+- `npm start` (개발 서버) → 개발 모드
+- Release 빌드 → 프로덕션 모드
+
+### 수동 전환
+
+`src/config/devConfig.ts`에서 직접 설정할 수 있습니다:
+
+```typescript
+// 개발 모드 강제 적용
+export const DEV_MODE = true;
+
+// 프로덕션 모드 강제 적용
+export const DEV_MODE = false;
+
+// 자동 전환 (기본값)
+export const DEV_MODE = __DEV__ ?? false;
+```
+
+### 테스트 시나리오
+
+1. 개발 모드에서 1분 주기 알람 생성
+2. 1분 후 알람 울림 확인
+3. 해제 후 다시 1분 후 알람 울림 확인
+
 # Troubleshooting
 
 If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.

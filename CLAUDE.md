@@ -69,6 +69,47 @@ React Navigation Native Stack 사용:
 - **해제(dismiss)**: 알람 끄고 다음 주기로 업데이트
 - **스누즈(snooze)**: 5분 후 다시 알림
 
+## 개발 모드 (테스트용 빠른 주기)
+
+`src/config/devConfig.ts`에서 개발/프로덕션 모드를 제어합니다.
+
+### 동작 방식
+
+- **개발 모드 (`__DEV__` = true)**: 주기가 **분 단위**로 동작
+
+  - 예: `cycleDays = 2` → 2분마다 알람
+  - UI에 "분마다", "2분 주기" 표시
+  - 시뮬레이터/`npm run ios`로 실행 시 자동 적용
+
+- **프로덕션 모드 (`__DEV__` = false)**: 주기가 **일 단위**로 동작
+  - 예: `cycleDays = 2` → 2일마다 알람
+  - UI에 "일마다", "2일 주기" 표시
+  - Release 빌드 시 자동 적용
+
+### 수동 전환 방법
+
+`src/config/devConfig.ts`에서 `DEV_MODE` 값을 직접 변경:
+
+```typescript
+// 강제로 프로덕션 모드 (일 단위)
+export const DEV_MODE = false;
+
+// 강제로 개발 모드 (분 단위)
+export const DEV_MODE = true;
+
+// 자동 감지 (기본값, 권장)
+export const DEV_MODE = __DEV__ ?? false;
+```
+
+### 테스트 시나리오
+
+1분 주기로 빠른 테스트:
+
+1. 알람 생성 (주기: 1분) → 약 59초 후 알람 울림
+2. "해제" → 홈 화면에서 "59초 후" 표시
+3. 1분 후 다시 알람 울림
+4. 반복...
+
 ## 용어
 
 `.claude/TERMINOLOGY.md` 참조. 주요 용어:
@@ -76,6 +117,26 @@ React Navigation Native Stack 사용:
 - **Alarm**: 소리/진동이 계속되는 알람 (push 알림 아님)
 - **cycleDays**: 알람 반복 주기 (일 단위)
 - **nextTriggerDate**: 다음 알람 발동 일시
+
+## 커밋 컨벤션
+
+```
+<type>: <subject>
+```
+
+### Type
+
+- `feat`: 새로운 기능
+- `fix`: 버그 수정
+- `docs`: 문서 변경
+- `refactor`: 리팩토링
+- `test`: 테스트 추가/수정
+- `chore`: 빌드, 설정 등 기타 변경
+
+### 규칙
+
+- 상세 메시지 작성 안 함 (제목만)
+- 기능별로 커밋 분리
 
 ## 작업 지침
 
