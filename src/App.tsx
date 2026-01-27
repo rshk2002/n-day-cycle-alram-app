@@ -1,10 +1,14 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useRef} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
-import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {
+  createNativeStackNavigator,
+  NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
 import notifee, {EventType} from '@notifee/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {HomeScreen} from './screens/HomeScreen';
 import {AlarmEditScreen} from './screens/AlarmEditScreen';
+import {AlarmRingScreen} from './screens/AlarmRingScreen';
 import {PermissionScreen} from './screens/PermissionScreen';
 import {useAlarmStore} from './stores/alarmStore';
 import {storage, StorageKeys} from './utils/storage';
@@ -13,29 +17,27 @@ import {checkPermissions} from './services/notificationService';
 export type RootStackParamList = {
   Home: undefined;
   AlarmEdit: {alarmId?: string};
+  AlarmRing: {alarmId: string};
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+// Store pending alarm ID for navigation
+let pendingAlarmId: string | null = null;
+
 // Handle background events
 notifee.onBackgroundEvent(async ({type, detail}) => {
-  if (type === EventType.PRESS || type === EventType.DELIVERED) {
+  if (type === EventType.DELIVERED) {
     const {notification} = detail;
     if (notification?.id) {
-      // Update next trigger for the alarm
-      const alarmsJson = await AsyncStorage.getItem(StorageKeys.ALARMS);
-      if (alarmsJson) {
-        const alarms = JSON.parse(alarmsJson);
-        const updatedAlarms = alarms.map((alarm: any) => {
-          if (alarm.id === notification.id) {
-            const currentDate = new Date(alarm.nextTriggerDate);
-            currentDate.setDate(currentDate.getDate() + alarm.cycleDays);
-            return {...alarm, nextTriggerDate: currentDate.toISOString()};
-          }
-          return alarm;
-        });
-        await AsyncStorage.setItem(StorageKeys.ALARMS, JSON.stringify(updatedAlarms));
-      }
+      // Store the alarm ID to navigate to AlarmRingScreen when app opens
+      pendingAlarmId = notification.id;
+    }
+  }
+  if (type === EventType.PRESS) {
+    const {notification} = detail;
+    if (notification?.id) {
+      pendingAlarmId = notification.id;
     }
   }
 });
@@ -43,6 +45,8 @@ notifee.onBackgroundEvent(async ({type, detail}) => {
 function App(): React.JSX.Element {
   const [showPermission, setShowPermission] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [initialAlarmId, setInitialAlarmId] = useState<string | null>(null);
+  const navigationRef = useRef<any>(null);
   const {loadAlarms, updateNextTrigger} = useAlarmStore();
 
   useEffect(() => {
@@ -55,6 +59,19 @@ function App(): React.JSX.Element {
       }
 
       await loadAlarms();
+
+      // Check if there's a pending alarm from background event
+      if (pendingAlarmId) {
+        setInitialAlarmId(pendingAlarmId);
+        pendingAlarmId = null;
+      }
+
+      // Check initial notification (app opened from notification)
+      const initialNotification = await notifee.getInitialNotification();
+      if (initialNotification?.notification?.id) {
+        setInitialAlarmId(initialNotification.notification.id);
+      }
+
       setIsReady(true);
     };
 
@@ -65,7 +82,18 @@ function App(): React.JSX.Element {
       if (type === EventType.DELIVERED) {
         const {notification} = detail;
         if (notification?.id) {
-          updateNextTrigger(notification.id);
+          // Navigate to AlarmRingScreen when alarm fires in foreground
+          if (navigationRef.current) {
+            navigationRef.current.navigate('AlarmRing', {alarmId: notification.id});
+          }
+        }
+      }
+      if (type === EventType.PRESS) {
+        const {notification} = detail;
+        if (notification?.id) {
+          if (navigationRef.current) {
+            navigationRef.current.navigate('AlarmRing', {alarmId: notification.id});
+          }
         }
       }
     });
@@ -87,7 +115,15 @@ function App(): React.JSX.Element {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => {
+        // Navigate to alarm screen if app was opened from notification
+        if (initialAlarmId && navigationRef.current) {
+          navigationRef.current.navigate('AlarmRing', {alarmId: initialAlarmId});
+          setInitialAlarmId(null);
+        }
+      }}>
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
@@ -98,6 +134,14 @@ function App(): React.JSX.Element {
           component={AlarmEditScreen}
           options={{
             presentation: 'modal',
+          }}
+        />
+        <Stack.Screen
+          name="AlarmRing"
+          component={AlarmRingScreen}
+          options={{
+            presentation: 'fullScreenModal',
+            gestureEnabled: false,
           }}
         />
       </Stack.Navigator>

@@ -10,6 +10,7 @@ import {Alarm} from '../types/alarm';
 import {formatTime} from '../utils/dateUtils';
 
 const CHANNEL_ID = 'alarm-channel';
+const FOREGROUND_CHANNEL_ID = 'alarm-foreground-channel';
 
 export async function createNotificationChannel(): Promise<void> {
   if (Platform.OS === 'android') {
@@ -17,8 +18,15 @@ export async function createNotificationChannel(): Promise<void> {
       id: CHANNEL_ID,
       name: '알람',
       importance: AndroidImportance.HIGH,
-      sound: 'default',
+      sound: 'alarm_sound',
       vibration: true,
+      vibrationPattern: [500, 1000, 500, 1000],
+    });
+
+    await notifee.createChannel({
+      id: FOREGROUND_CHANNEL_ID,
+      name: '알람 서비스',
+      importance: AndroidImportance.LOW,
     });
   }
 }
@@ -71,13 +79,16 @@ export async function scheduleAlarmNotification(alarm: Alarm): Promise<void> {
         channelId: CHANNEL_ID,
         importance: AndroidImportance.HIGH,
         category: AndroidCategory.ALARM,
-        sound: 'default',
+        sound: 'alarm_sound',
+        loopSound: true,
         pressAction: {
           id: 'default',
         },
         fullScreenAction: {
           id: 'default',
         },
+        ongoing: true,
+        autoCancel: false,
       },
       ios: {
         sound: 'default',
@@ -108,3 +119,6 @@ export async function rescheduleAllAlarms(alarms: Alarm[]): Promise<void> {
     }
   }
 }
+
+// Alias for scheduleAlarmNotification for cleaner imports
+export const scheduleAlarm = scheduleAlarmNotification;
