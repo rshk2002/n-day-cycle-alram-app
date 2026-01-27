@@ -18,6 +18,7 @@ import {
   scheduleAlarmNotification,
   cancelAlarmNotification,
 } from '../services/notificationService';
+import {calculateNextTriggerDate} from '../utils/dateUtils';
 import {RootStackParamList} from '../App';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AlarmEdit'>;
@@ -67,7 +68,18 @@ export function AlarmEditScreen() {
     if (isEditing && alarmId) {
       await cancelAlarmNotification(alarmId);
       updateAlarm(alarmId, alarmData);
-      const updatedAlarm = {...existingAlarm!, ...alarmData, isEnabled: true};
+      // Calculate the new nextTriggerDate for the updated time
+      const nextTriggerDate = calculateNextTriggerDate(
+        alarmData.time.hour,
+        alarmData.time.minute,
+        alarmData.cycleDays,
+      );
+      const updatedAlarm = {
+        ...existingAlarm!,
+        ...alarmData,
+        isEnabled: true,
+        nextTriggerDate: nextTriggerDate.toISOString(),
+      };
       await scheduleAlarmNotification(updatedAlarm);
     } else {
       const newAlarm = addAlarm(alarmData);
