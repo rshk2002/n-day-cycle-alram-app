@@ -1,26 +1,60 @@
-import React from 'react';
+import React, {useState, useEffect} from 'react';
 import {View, Text, StyleSheet, TouchableOpacity, Switch} from 'react-native';
 import {Alarm} from '../types/alarm';
-import {formatTime, formatDate, getDaysUntil} from '../utils/dateUtils';
+import {formatTime, formatDate, formatTimeUntil, getTimeUntil} from '../utils/dateUtils';
 
 interface AlarmCardProps {
   alarm: Alarm;
   onPress: () => void;
   onToggle: () => void;
+  onPreview: () => void;
 }
 
-export function AlarmCard({alarm, onPress, onToggle}: AlarmCardProps) {
+export function AlarmCard({alarm, onPress, onToggle, onPreview}: AlarmCardProps) {
   const timeString = formatTime(alarm.time.hour, alarm.time.minute);
   const nextDate = new Date(alarm.nextTriggerDate);
   const dateString = formatDate(nextDate);
-  const daysUntil = getDaysUntil(nextDate);
 
-  const getDaysUntilText = () => {
-    if (!alarm.isEnabled) return '비활성화됨';
-    if (daysUntil === 0) return '오늘';
-    if (daysUntil === 1) return '내일';
-    return `${daysUntil}일 후`;
-  };
+  // 스누즈 상태 확인
+  const isSnoozing = alarm.snoozeUntil && new Date(alarm.snoozeUntil) > new Date();
+  const snoozeDate = alarm.snoozeUntil ? new Date(alarm.snoozeUntil) : null;
+
+  const [timeUntilText, setTimeUntilText] = useState(
+    isSnoozing && snoozeDate
+      ? formatTimeUntil(snoozeDate)
+      : formatTimeUntil(nextDate),
+  );
+
+  useEffect(() => {
+    if (!alarm.isEnabled) {
+      return;
+    }
+
+    const updateTimeUntil = () => {
+      const now = new Date();
+      const currentSnoozeDate = alarm.snoozeUntil
+        ? new Date(alarm.snoozeUntil)
+        : null;
+      const currentlySnoozing =
+        currentSnoozeDate && currentSnoozeDate > now;
+
+      if (currentlySnoozing && currentSnoozeDate) {
+        setTimeUntilText(formatTimeUntil(currentSnoozeDate));
+      } else {
+        const newNextDate = new Date(alarm.nextTriggerDate);
+        setTimeUntilText(formatTimeUntil(newNextDate));
+      }
+    };
+
+    // 스누즈 중이거나 1분 미만일 때 1초마다 업데이트
+    const targetDate = isSnoozing && snoozeDate ? snoozeDate : nextDate;
+    const {totalSeconds} = getTimeUntil(targetDate);
+    const interval = totalSeconds < 60 || isSnoozing ? 1000 : 60000;
+
+    const timer = setInterval(updateTimeUntil, interval);
+
+    return () => clearInterval(timer);
+  }, [alarm.nextTriggerDate, alarm.isEnabled, alarm.snoozeUntil, isSnoozing, snoozeDate, nextDate]);
 
   return (
     <TouchableOpacity
@@ -45,9 +79,22 @@ export function AlarmCard({alarm, onPress, onToggle}: AlarmCardProps) {
             {alarm.isEnabled ? dateString : '비활성화됨'}
           </Text>
         </View>
-        <Text style={[styles.daysUntil, !alarm.isEnabled && styles.disabledText]}>
-          {getDaysUntilText()}
-        </Text>
+        {alarm.isEnabled && (
+          <View style={styles.timeUntilContainer}>
+            {isSnoozing && (
+              <Text style={styles.snoozeLabel}>스누즈 중 - </Text>
+            )}
+            <Text style={[styles.timeUntil, isSnoozing && styles.snoozeTimeUntil]}>
+              {timeUntilText}
+            </Text>
+          </View>
+        )}
+        <TouchableOpacity
+          style={styles.previewButton}
+          onPress={onPreview}
+          activeOpacity={0.7}>
+          <Text style={styles.previewButtonText}>미리보기</Text>
+        </TouchableOpacity>
       </View>
       <Switch
         value={alarm.isEnabled}
@@ -109,13 +156,38 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#757575',
   },
-  daysUntil: {
+  timeUntilContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  timeUntil: {
     fontSize: 14,
     color: '#2196F3',
     fontWeight: '500',
-    marginTop: 4,
+  },
+  snoozeLabel: {
+    fontSize: 14,
+    color: '#FF9800',
+    fontWeight: '500',
+  },
+  snoozeTimeUntil: {
+    color: '#FF9800',
   },
   disabledText: {
     color: '#9e9e9e',
+  },
+  previewButton: {
+    marginTop: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: '#e3f2fd',
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  previewButtonText: {
+    fontSize: 13,
+    color: '#1976D2',
+    fontWeight: '500',
   },
 });

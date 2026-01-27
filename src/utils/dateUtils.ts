@@ -47,3 +47,59 @@ export function getDaysUntil(targetDate: Date): number {
   const diffTime = target.getTime() - now.getTime();
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 }
+
+export function getTimeUntil(targetDate: Date): {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalSeconds: number;
+} {
+  const now = new Date();
+  const diffMs = targetDate.getTime() - now.getTime();
+
+  if (diffMs <= 0) {
+    return {days: 0, hours: 0, minutes: 0, seconds: 0, totalSeconds: 0};
+  }
+
+  const totalSeconds = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSeconds / (60 * 60 * 24));
+  const hours = Math.floor((totalSeconds % (60 * 60 * 24)) / (60 * 60));
+  const minutes = Math.floor((totalSeconds % (60 * 60)) / 60);
+  const seconds = totalSeconds % 60;
+
+  return {days, hours, minutes, seconds, totalSeconds};
+}
+
+export function formatTimeUntil(
+  targetDate: Date,
+  showSeconds: boolean = false,
+): string {
+  const {days, hours, minutes, seconds, totalSeconds} = getTimeUntil(targetDate);
+
+  // 1분 미만이면 초 단위 표시
+  if (totalSeconds < 60) {
+    return `${seconds}초 후`;
+  }
+
+  const parts: string[] = [];
+  if (days > 0) {
+    parts.push(`${days}일`);
+  }
+  if (hours > 0) {
+    parts.push(`${hours}시간`);
+  }
+  if (minutes > 0) {
+    parts.push(`${minutes}분`);
+  }
+  // showSeconds가 true이고 1분 이상일 때 초도 표시
+  if (showSeconds && seconds > 0 && totalSeconds < 60 * 60) {
+    parts.push(`${seconds}초`);
+  }
+
+  if (parts.length === 0) {
+    return '곧 울림';
+  }
+
+  return parts.join(' ') + ' 후';
+}

@@ -58,6 +58,10 @@ export function HomeScreen() {
     navigation.navigate('AlarmEdit', {});
   };
 
+  const handlePreviewAlarm = (alarm: Alarm) => {
+    navigation.navigate('AlarmRing', {alarmId: alarm.id});
+  };
+
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
@@ -88,6 +92,7 @@ export function HomeScreen() {
               alarm={item}
               onPress={() => handleAlarmPress(item)}
               onToggle={() => handleToggleAlarm(item)}
+              onPreview={() => handlePreviewAlarm(item)}
             />
           )}
           contentContainerStyle={styles.listContent}
