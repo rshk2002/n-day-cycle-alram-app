@@ -8,6 +8,7 @@ import notifee, {
 import {Platform} from 'react-native';
 import {Alarm} from '../types/alarm';
 import {formatTime} from '../utils/dateUtils';
+import {getCycleUnitLabel} from '../config/devConfig';
 
 const CHANNEL_ID = 'alarm-channel';
 const FOREGROUND_CHANNEL_ID = 'alarm-foreground-channel';
@@ -48,15 +49,28 @@ export async function checkPermissions(): Promise<boolean> {
 
 export async function scheduleAlarmNotification(alarm: Alarm): Promise<void> {
   if (!alarm.isEnabled) {
+    console.log('[Alarm] Skipping disabled alarm:', alarm.id);
     return;
   }
 
   const triggerDate = new Date(alarm.nextTriggerDate);
+  const now = new Date();
 
   // Don't schedule if the date is in the past
-  if (triggerDate <= new Date()) {
+  if (triggerDate <= now) {
+    console.warn('[Alarm] Cannot schedule past alarm:', {
+      id: alarm.id,
+      triggerDate: triggerDate.toISOString(),
+      now: now.toISOString(),
+    });
     return;
   }
+
+  console.log('[Alarm] Scheduling alarm:', {
+    id: alarm.id,
+    triggerDate: triggerDate.toISOString(),
+    msUntilTrigger: triggerDate.getTime() - now.getTime(),
+  });
 
   const trigger: TimestampTrigger = {
     type: TriggerType.TIMESTAMP,
@@ -68,7 +82,7 @@ export async function scheduleAlarmNotification(alarm: Alarm): Promise<void> {
 
   const timeString = formatTime(alarm.time.hour, alarm.time.minute);
   const title = alarm.label || '알람';
-  const body = `${timeString} - ${alarm.cycleDays}일 주기 알람`;
+  const body = `${timeString} - ${alarm.cycleDays}${getCycleUnitLabel()} 주기 알람`;
 
   await notifee.createTriggerNotification(
     {

@@ -38,15 +38,20 @@ export function HomeScreen() {
   );
 
   const handleToggleAlarm = async (alarm: Alarm) => {
-    toggleAlarm(alarm.id);
-
     if (alarm.isEnabled) {
       // Currently enabled, will be disabled
+      toggleAlarm(alarm.id);
       await cancelAlarmNotification(alarm.id);
     } else {
       // Currently disabled, will be enabled
-      const updatedAlarm = {...alarm, isEnabled: true};
-      await scheduleAlarmNotification(updatedAlarm);
+      // toggleAlarm 호출 후 스토어에서 업데이트된 알람을 가져와야 함
+      toggleAlarm(alarm.id);
+      // 스토어에서 최신 상태 가져오기
+      const updatedAlarms = useAlarmStore.getState().alarms;
+      const updatedAlarm = updatedAlarms.find(a => a.id === alarm.id);
+      if (updatedAlarm) {
+        await scheduleAlarmNotification(updatedAlarm);
+      }
     }
   };
 
