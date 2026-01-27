@@ -2,6 +2,7 @@ import React, {useState, useEffect} from 'react';
 import {View, Text, StyleSheet, TouchableOpacity, Switch} from 'react-native';
 import {Alarm} from '../types/alarm';
 import {formatTime, formatDate, formatTimeUntil, getTimeUntil} from '../utils/dateUtils';
+import {getCycleUnitLabel} from '../config/devConfig';
 
 interface AlarmCardProps {
   alarm: Alarm;
@@ -26,10 +27,6 @@ export function AlarmCard({alarm, onPress, onToggle, onPreview}: AlarmCardProps)
   );
 
   useEffect(() => {
-    if (!alarm.isEnabled) {
-      return;
-    }
-
     const updateTimeUntil = () => {
       const now = new Date();
       const currentSnoozeDate = alarm.snoozeUntil
@@ -46,15 +43,27 @@ export function AlarmCard({alarm, onPress, onToggle, onPreview}: AlarmCardProps)
       }
     };
 
-    // 스누즈 중이거나 1분 미만일 때 1초마다 업데이트
-    const targetDate = isSnoozing && snoozeDate ? snoozeDate : nextDate;
+    // nextTriggerDate가 변경되면 즉시 업데이트
+    updateTimeUntil();
+
+    if (!alarm.isEnabled) {
+      return;
+    }
+
+    // 최신 nextTriggerDate 기준으로 인터벌 계산
+    const currentNextDate = new Date(alarm.nextTriggerDate);
+    const currentSnoozeDate = alarm.snoozeUntil ? new Date(alarm.snoozeUntil) : null;
+    const currentlySnoozing = currentSnoozeDate && currentSnoozeDate > new Date();
+    const targetDate = currentlySnoozing && currentSnoozeDate ? currentSnoozeDate : currentNextDate;
     const {totalSeconds} = getTimeUntil(targetDate);
-    const interval = totalSeconds < 60 || isSnoozing ? 1000 : 60000;
+
+    // 2분 미만이면 1초마다, 그 이상이면 1분마다 업데이트
+    const interval = totalSeconds < 120 || currentlySnoozing ? 1000 : 60000;
 
     const timer = setInterval(updateTimeUntil, interval);
 
     return () => clearInterval(timer);
-  }, [alarm.nextTriggerDate, alarm.isEnabled, alarm.snoozeUntil, isSnoozing, snoozeDate, nextDate]);
+  }, [alarm.nextTriggerDate, alarm.isEnabled, alarm.snoozeUntil]);
 
   return (
     <TouchableOpacity
@@ -72,7 +81,7 @@ export function AlarmCard({alarm, onPress, onToggle, onPreview}: AlarmCardProps)
         )}
         <View style={styles.infoRow}>
           <Text style={[styles.cycle, !alarm.isEnabled && styles.disabledText]}>
-            {alarm.cycleDays}일 주기
+            {alarm.cycleDays}{getCycleUnitLabel()} 주기
           </Text>
           <Text style={styles.dot}>•</Text>
           <Text style={[styles.nextDate, !alarm.isEnabled && styles.disabledText]}>

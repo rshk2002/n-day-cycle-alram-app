@@ -15,6 +15,7 @@ import {useAlarmStore} from '../stores/alarmStore';
 import {formatTime} from '../utils/dateUtils';
 import {scheduleAlarm} from '../services/notificationService';
 import {playAlarmSound, stopAlarmSound} from '../services/soundService';
+import {getCycleUnitLabel} from '../config/devConfig';
 
 type AlarmRingRouteProp = RouteProp<RootStackParamList, 'AlarmRing'>;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -112,7 +113,7 @@ export function AlarmRingScreen() {
       <View style={styles.content}>
         <Text style={styles.time}>{timeString}</Text>
         {alarm?.label && <Text style={styles.label}>{alarm.label}</Text>}
-        <Text style={styles.cycleInfo}>{alarm?.cycleDays}일 주기 알람</Text>
+        <Text style={styles.cycleInfo}>{alarm?.cycleDays}{getCycleUnitLabel()} 주기 알람</Text>
       </View>
 
       <View style={styles.buttonContainer}>

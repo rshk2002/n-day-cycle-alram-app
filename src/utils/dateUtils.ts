@@ -1,9 +1,20 @@
+import {DEV_MODE} from '../config/devConfig';
+
 export function calculateNextTriggerDate(
   hour: number,
   minute: number,
   cycleDays: number,
   fromDate: Date = new Date(),
 ): Date {
+  if (DEV_MODE) {
+    // 개발 모드: 현재 시간 + cycleDays 분 후
+    const next = new Date(fromDate);
+    next.setMinutes(next.getMinutes() + cycleDays);
+    next.setSeconds(0, 0);
+    return next;
+  }
+
+  // 프로덕션: 설정한 시각으로 알람
   const next = new Date(fromDate);
   next.setHours(hour, minute, 0, 0);
 
@@ -20,7 +31,15 @@ export function calculateNextCycleDate(
   cycleDays: number,
 ): Date {
   const next = new Date(currentTriggerDate);
-  next.setDate(next.getDate() + cycleDays);
+
+  if (DEV_MODE) {
+    // 개발 모드: cycleDays를 분 단위로 처리
+    next.setMinutes(next.getMinutes() + cycleDays);
+  } else {
+    // 프로덕션: cycleDays를 일 단위로 처리
+    next.setDate(next.getDate() + cycleDays);
+  }
+
   return next;
 }
 

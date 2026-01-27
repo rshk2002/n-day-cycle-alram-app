@@ -19,6 +19,7 @@ import {
   cancelAlarmNotification,
 } from '../services/notificationService';
 import {calculateNextTriggerDate} from '../utils/dateUtils';
+import {getCycleUnitLabel} from '../config/devConfig';
 import {RootStackParamList} from '../App';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AlarmEdit'>;
@@ -159,7 +160,7 @@ export function AlarmEditScreen() {
               placeholder="1"
               maxLength={3}
             />
-            <Text style={styles.cycleUnit}>일마다</Text>
+            <Text style={styles.cycleUnit}>{getCycleUnitLabel()}마다</Text>
           </View>
         </View>
 

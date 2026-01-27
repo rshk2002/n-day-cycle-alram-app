@@ -3,6 +3,7 @@ import {v4 as uuidv4} from 'uuid';
 import {Alarm, AlarmFormData} from '../types/alarm';
 import {storage, StorageKeys} from '../utils/storage';
 import {calculateNextTriggerDate, calculateNextCycleDate} from '../utils/dateUtils';
+import {DEV_MODE} from '../config/devConfig';
 
 interface AlarmState {
   alarms: Alarm[];
@@ -128,8 +129,18 @@ export const useAlarmStore = create<AlarmState>((set, get) => ({
     set(state => {
       const newAlarms = state.alarms.map(alarm => {
         if (alarm.id === id) {
-          const currentDate = new Date(alarm.nextTriggerDate);
-          const nextDate = calculateNextCycleDate(currentDate, alarm.cycleDays);
+          let nextDate: Date;
+
+          if (DEV_MODE) {
+            // 개발 모드: 현재 시간 기준으로 cycleDays 분 후
+            const now = new Date();
+            nextDate = calculateNextCycleDate(now, alarm.cycleDays);
+          } else {
+            // 프로덕션: 이전 nextTriggerDate에서 cycleDays 일 후 (시각 유지)
+            const currentDate = new Date(alarm.nextTriggerDate);
+            nextDate = calculateNextCycleDate(currentDate, alarm.cycleDays);
+          }
+
           return {...alarm, nextTriggerDate: nextDate.toISOString(), snoozeUntil: undefined};
         }
         return alarm;
