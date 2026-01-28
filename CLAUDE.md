@@ -131,6 +131,7 @@ export const DEV_MODE = __DEV__ ?? false;
 - `docs`: 문서 변경
 - `refactor`: 리팩토링
 - `test`: 테스트 추가/수정
+- `style`: 스타일 수정
 - `chore`: 빌드, 설정 등 기타 변경
 
 ### 규칙
