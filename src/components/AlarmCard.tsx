@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useCallback} from 'react';
 import {View, Text, StyleSheet, TouchableOpacity, Switch} from 'react-native';
 import {Alarm} from '../types/alarm';
 import {formatTime, formatDate, formatTimeUntil, getTimeUntil} from '../utils/dateUtils';
@@ -18,33 +18,27 @@ export function AlarmCard({alarm, onPress, onToggle, onPreview}: AlarmCardProps)
 
   // 스누즈 상태 확인
   const isSnoozing = alarm.snoozeUntil && new Date(alarm.snoozeUntil) > new Date();
-  const snoozeDate = alarm.snoozeUntil ? new Date(alarm.snoozeUntil) : null;
 
-  const [timeUntilText, setTimeUntilText] = useState(
-    isSnoozing && snoozeDate
-      ? formatTimeUntil(snoozeDate)
-      : formatTimeUntil(nextDate),
-  );
+  const getTimeUntilText = useCallback(() => {
+    const now = new Date();
+    const currentSnoozeDate = alarm.snoozeUntil
+      ? new Date(alarm.snoozeUntil)
+      : null;
+    const currentlySnoozing = currentSnoozeDate && currentSnoozeDate > now;
+
+    if (currentlySnoozing && currentSnoozeDate) {
+      return formatTimeUntil(currentSnoozeDate);
+    } else {
+      const newNextDate = new Date(alarm.nextTriggerDate);
+      return formatTimeUntil(newNextDate);
+    }
+  }, [alarm.nextTriggerDate, alarm.snoozeUntil]);
+
+  const [timeUntilText, setTimeUntilText] = useState(getTimeUntilText);
 
   useEffect(() => {
-    const updateTimeUntil = () => {
-      const now = new Date();
-      const currentSnoozeDate = alarm.snoozeUntil
-        ? new Date(alarm.snoozeUntil)
-        : null;
-      const currentlySnoozing =
-        currentSnoozeDate && currentSnoozeDate > now;
-
-      if (currentlySnoozing && currentSnoozeDate) {
-        setTimeUntilText(formatTimeUntil(currentSnoozeDate));
-      } else {
-        const newNextDate = new Date(alarm.nextTriggerDate);
-        setTimeUntilText(formatTimeUntil(newNextDate));
-      }
-    };
-
-    // nextTriggerDate가 변경되면 즉시 업데이트
-    updateTimeUntil();
+    // nextTriggerDate 또는 snoozeUntil이 변경되면 즉시 업데이트
+    setTimeUntilText(getTimeUntilText());
 
     if (!alarm.isEnabled) {
       return;
@@ -60,10 +54,12 @@ export function AlarmCard({alarm, onPress, onToggle, onPreview}: AlarmCardProps)
     // 2분 미만이면 1초마다, 그 이상이면 1분마다 업데이트
     const interval = totalSeconds < 120 || currentlySnoozing ? 1000 : 60000;
 
-    const timer = setInterval(updateTimeUntil, interval);
+    const timer = setInterval(() => {
+      setTimeUntilText(getTimeUntilText());
+    }, interval);
 
     return () => clearInterval(timer);
-  }, [alarm.nextTriggerDate, alarm.isEnabled, alarm.snoozeUntil]);
+  }, [alarm.isEnabled, alarm.nextTriggerDate, alarm.snoozeUntil, getTimeUntilText]);
 
   return (
     <TouchableOpacity
