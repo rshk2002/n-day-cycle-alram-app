@@ -145,7 +145,11 @@ export function AlarmEditScreen() {
     const day = date.getDate();
     const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
     const weekday = weekdays[date.getDay()];
-    return `${date.getFullYear()}년 ${month}월 ${day}일 (${weekday})`;
+    const hour = date.getHours();
+    const minute = date.getMinutes().toString().padStart(2, '0');
+    const period = hour >= 12 ? '오후' : '오전';
+    const displayHour = hour % 12 || 12;
+    return `${date.getFullYear()}년 ${month}월 ${day}일 (${weekday}) ${period} ${displayHour}:${minute}`;
   };
 
   return (
@@ -234,10 +238,10 @@ export function AlarmEditScreen() {
           {showStartDatePicker && (
             <DateTimePicker
               value={startDate || new Date()}
-              mode="date"
+              mode="datetime"
               display={Platform.OS === 'ios' ? 'spinner' : 'default'}
               onChange={handleStartDateChange}
-              style={styles.datePicker}
+              style={styles.dateTimePicker}
             />
           )}
         </View>
@@ -312,6 +316,10 @@ const styles = StyleSheet.create({
     height: 200,
   },
   datePicker: {
+    height: 200,
+    marginTop: 12,
+  },
+  dateTimePicker: {
     height: 200,
     marginTop: 12,
   },
