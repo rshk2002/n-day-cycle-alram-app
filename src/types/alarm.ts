@@ -5,6 +5,7 @@ export interface Alarm {
     minute: number;
   };
   cycleDays: number;
+  startDate?: string; // ISO string - cycle start date (optional, defaults to today)
   nextTriggerDate: string; // ISO string for serialization
   isEnabled: boolean;
   label?: string;
@@ -18,5 +19,6 @@ export interface AlarmFormData {
     minute: number;
   };
   cycleDays: number;
+  startDate?: string; // ISO string - cycle start date (optional)
   label?: string;
 }

@@ -5,6 +5,7 @@ export function calculateNextTriggerDate(
   minute: number,
   cycleDays: number,
   fromDate: Date = new Date(),
+  startDate?: Date,
 ): Date {
   if (DEV_MODE) {
     // 개발 모드: 현재 시간 + cycleDays 분 후
@@ -14,13 +15,58 @@ export function calculateNextTriggerDate(
     return next;
   }
 
-  // 프로덕션: 설정한 시각으로 알람
+  // 프로덕션: startDate가 있으면 해당 날짜 기준으로 주기 계산
+  if (startDate) {
+    return calculateNextTriggerFromStartDate(hour, minute, cycleDays, startDate, fromDate);
+  }
+
+  // startDate가 없으면 기존 로직: 오늘 또는 내일
   const next = new Date(fromDate);
   next.setHours(hour, minute, 0, 0);
 
   // If the time has already passed today, start from tomorrow
   if (next <= fromDate) {
     next.setDate(next.getDate() + 1);
+  }
+
+  return next;
+}
+
+/**
+ * startDate를 기준으로 다음 알람 시간을 계산
+ * startDate에서 cycleDays 간격으로 반복되는 날짜 중 현재 시간 이후의 가장 가까운 날짜 반환
+ */
+export function calculateNextTriggerFromStartDate(
+  hour: number,
+  minute: number,
+  cycleDays: number,
+  startDate: Date,
+  fromDate: Date = new Date(),
+): Date {
+  // 시작 날짜에 시간 설정
+  const start = new Date(startDate);
+  start.setHours(hour, minute, 0, 0);
+
+  // 시작 날짜가 미래인 경우 그대로 반환
+  if (start > fromDate) {
+    return start;
+  }
+
+  // 시작 날짜부터 지금까지 경과한 일수 계산
+  const diffTime = fromDate.getTime() - start.getTime();
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+  // 다음 주기 날짜 계산
+  const cyclesPassed = Math.floor(diffDays / cycleDays);
+  let nextCycle = cyclesPassed;
+
+  // 다음 알람 날짜 계산
+  const next = new Date(start);
+  next.setDate(next.getDate() + nextCycle * cycleDays);
+
+  // 만약 계산된 날짜가 이미 지났다면 다음 주기로
+  if (next <= fromDate) {
+    next.setDate(next.getDate() + cycleDays);
   }
 
   return next;

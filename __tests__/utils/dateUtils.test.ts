@@ -7,6 +7,7 @@ jest.mock('../../src/config/devConfig', () => ({
 import {
   calculateNextTriggerDate,
   calculateNextCycleDate,
+  calculateNextTriggerFromStartDate,
   formatTime,
   formatDate,
   getDaysUntil,
@@ -49,6 +50,87 @@ describe('dateUtils', () => {
 
       expect(result.getSeconds()).toBe(0);
       expect(result.getMilliseconds()).toBe(0);
+    });
+
+    it('should use startDate when provided', () => {
+      const now = new Date('2024-01-20T10:00:00');
+      const startDate = new Date('2024-01-15T00:00:00');
+      const result = calculateNextTriggerDate(14, 30, 3, now, startDate);
+
+      // startDate: 1/15, cycleDays: 3
+      // Cycle dates: 1/15, 1/18, 1/21, 1/24...
+      // Now is 1/20 10:00, so next is 1/21 14:30
+      expect(result.getDate()).toBe(21);
+      expect(result.getHours()).toBe(14);
+      expect(result.getMinutes()).toBe(30);
+    });
+  });
+
+  describe('calculateNextTriggerFromStartDate', () => {
+    it('should return startDate if it is in the future', () => {
+      const now = new Date('2024-01-10T10:00:00');
+      const startDate = new Date('2024-01-15T00:00:00');
+      const result = calculateNextTriggerFromStartDate(14, 30, 3, startDate, now);
+
+      expect(result.getDate()).toBe(15);
+      expect(result.getHours()).toBe(14);
+      expect(result.getMinutes()).toBe(30);
+    });
+
+    it('should calculate next cycle date based on startDate', () => {
+      const now = new Date('2024-01-20T10:00:00');
+      const startDate = new Date('2024-01-15T00:00:00');
+      const result = calculateNextTriggerFromStartDate(14, 30, 3, startDate, now);
+
+      // startDate: 1/15, cycleDays: 3
+      // Cycle dates: 1/15 14:30, 1/18 14:30, 1/21 14:30...
+      // Now is 1/20 10:00, so next is 1/21 14:30
+      expect(result.getDate()).toBe(21);
+      expect(result.getHours()).toBe(14);
+      expect(result.getMinutes()).toBe(30);
+    });
+
+    it('should return next cycle if current cycle has passed', () => {
+      const now = new Date('2024-01-18T16:00:00');
+      const startDate = new Date('2024-01-15T00:00:00');
+      const result = calculateNextTriggerFromStartDate(14, 30, 3, startDate, now);
+
+      // 1/18 14:30 has passed (now is 16:00), so next is 1/21 14:30
+      expect(result.getDate()).toBe(21);
+    });
+
+    it('should return current cycle date if time has not passed', () => {
+      const now = new Date('2024-01-18T10:00:00');
+      const startDate = new Date('2024-01-15T00:00:00');
+      const result = calculateNextTriggerFromStartDate(14, 30, 3, startDate, now);
+
+      // Now is 1/18 10:00, 14:30 hasn't passed yet
+      expect(result.getDate()).toBe(18);
+      expect(result.getHours()).toBe(14);
+      expect(result.getMinutes()).toBe(30);
+    });
+
+    it('should handle month boundaries', () => {
+      const now = new Date('2024-02-05T10:00:00');
+      const startDate = new Date('2024-01-28T00:00:00');
+      const result = calculateNextTriggerFromStartDate(9, 0, 5, startDate, now);
+
+      // startDate: 1/28, cycleDays: 5
+      // Cycle dates: 1/28, 2/2, 2/7...
+      // Now is 2/5 10:00, so next is 2/7 9:00
+      expect(result.getMonth()).toBe(1); // February
+      expect(result.getDate()).toBe(7);
+    });
+
+    it('should work with 1 day cycle', () => {
+      const now = new Date('2024-01-20T10:00:00');
+      const startDate = new Date('2024-01-15T00:00:00');
+      const result = calculateNextTriggerFromStartDate(14, 30, 1, startDate, now);
+
+      // 1 day cycle means every day at 14:30
+      expect(result.getDate()).toBe(20);
+      expect(result.getHours()).toBe(14);
+      expect(result.getMinutes()).toBe(30);
     });
   });
 

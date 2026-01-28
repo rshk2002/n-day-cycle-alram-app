@@ -47,6 +47,13 @@ export function AlarmEditScreen() {
   );
   const [label, setLabel] = useState(existingAlarm?.label || '');
   const [showPicker, setShowPicker] = useState(Platform.OS === 'ios');
+  const [startDate, setStartDate] = useState<Date | null>(() => {
+    if (existingAlarm?.startDate) {
+      return new Date(existingAlarm.startDate);
+    }
+    return null;
+  });
+  const [showStartDatePicker, setShowStartDatePicker] = useState(false);
 
   const isEditing = !!existingAlarm;
 
@@ -63,6 +70,7 @@ export function AlarmEditScreen() {
         minute: time.getMinutes(),
       },
       cycleDays: cycleNumber,
+      startDate: startDate ? startDate.toISOString() : undefined,
       label: label.trim() || undefined,
     };
 
@@ -74,6 +82,8 @@ export function AlarmEditScreen() {
         alarmData.time.hour,
         alarmData.time.minute,
         alarmData.cycleDays,
+        new Date(),
+        startDate || undefined,
       );
       const updatedAlarm = {
         ...existingAlarm!,
@@ -114,6 +124,28 @@ export function AlarmEditScreen() {
     if (selectedDate) {
       setTime(selectedDate);
     }
+  };
+
+  const handleStartDateChange = (_: any, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowStartDatePicker(false);
+    }
+    if (selectedDate) {
+      setStartDate(selectedDate);
+    }
+  };
+
+  const clearStartDate = () => {
+    setStartDate(null);
+    setShowStartDatePicker(false);
+  };
+
+  const formatStartDate = (date: Date): string => {
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+    const weekday = weekdays[date.getDay()];
+    return `${date.getFullYear()}년 ${month}월 ${day}일 (${weekday})`;
   };
 
   return (
@@ -162,6 +194,52 @@ export function AlarmEditScreen() {
             />
             <Text style={styles.cycleUnit}>{getCycleUnitLabel()}마다</Text>
           </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>시작 날짜 (선택)</Text>
+          <Text style={styles.sectionDescription}>
+            주기의 기준이 되는 날짜입니다. 설정하지 않으면 오늘부터 시작합니다.
+          </Text>
+          {startDate ? (
+            <View style={styles.startDateContainer}>
+              <Text style={styles.startDateText}>
+                {formatStartDate(startDate)}
+              </Text>
+              <View style={styles.startDateButtons}>
+                <Button
+                  title="변경"
+                  variant="secondary"
+                  onPress={() => setShowStartDatePicker(true)}
+                  style={styles.startDateButton}
+                />
+                <Button
+                  title="초기화"
+                  variant="secondary"
+                  onPress={clearStartDate}
+                  style={styles.startDateButton}
+                />
+              </View>
+            </View>
+          ) : (
+            <Button
+              title="시작 날짜 설정"
+              variant="secondary"
+              onPress={() => {
+                setStartDate(new Date());
+                setShowStartDatePicker(true);
+              }}
+            />
+          )}
+          {showStartDatePicker && (
+            <DateTimePicker
+              value={startDate || new Date()}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              onChange={handleStartDateChange}
+              style={styles.datePicker}
+            />
+          )}
         </View>
 
         <View style={styles.section}>
@@ -223,10 +301,35 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#757575',
+    marginBottom: 4,
+  },
+  sectionDescription: {
+    fontSize: 13,
+    color: '#9e9e9e',
     marginBottom: 12,
   },
   timePicker: {
     height: 200,
+  },
+  datePicker: {
+    height: 200,
+    marginTop: 12,
+  },
+  startDateContainer: {
+    flexDirection: 'column',
+  },
+  startDateText: {
+    fontSize: 18,
+    color: '#212121',
+    fontWeight: '500',
+    marginBottom: 12,
+  },
+  startDateButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  startDateButton: {
+    flex: 1,
   },
   cycleInputContainer: {
     flexDirection: 'row',

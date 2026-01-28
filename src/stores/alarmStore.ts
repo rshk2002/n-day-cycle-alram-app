@@ -44,16 +44,20 @@ export const useAlarmStore = create<AlarmState>((set, get) => ({
   },
 
   addAlarm: (data: AlarmFormData) => {
+    const startDate = data.startDate ? new Date(data.startDate) : undefined;
     const nextTriggerDate = calculateNextTriggerDate(
       data.time.hour,
       data.time.minute,
       data.cycleDays,
+      new Date(),
+      startDate,
     );
 
     const newAlarm: Alarm = {
       id: uuidv4(),
       time: data.time,
       cycleDays: data.cycleDays,
+      startDate: data.startDate,
       nextTriggerDate: nextTriggerDate.toISOString(),
       isEnabled: true,
       label: data.label,
@@ -73,15 +77,19 @@ export const useAlarmStore = create<AlarmState>((set, get) => ({
     set(state => {
       const newAlarms = state.alarms.map(alarm => {
         if (alarm.id === id) {
+          const startDate = data.startDate ? new Date(data.startDate) : undefined;
           const nextTriggerDate = calculateNextTriggerDate(
             data.time.hour,
             data.time.minute,
             data.cycleDays,
+            new Date(),
+            startDate,
           );
           return {
             ...alarm,
             time: data.time,
             cycleDays: data.cycleDays,
+            startDate: data.startDate,
             label: data.label,
             nextTriggerDate: nextTriggerDate.toISOString(),
           };
@@ -109,10 +117,13 @@ export const useAlarmStore = create<AlarmState>((set, get) => ({
           let nextTriggerDate = alarm.nextTriggerDate;
 
           if (isEnabled) {
+            const startDate = alarm.startDate ? new Date(alarm.startDate) : undefined;
             nextTriggerDate = calculateNextTriggerDate(
               alarm.time.hour,
               alarm.time.minute,
               alarm.cycleDays,
+              new Date(),
+              startDate,
             ).toISOString();
           }
 
