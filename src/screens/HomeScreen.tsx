@@ -1,4 +1,4 @@
-import React, {useEffect, useCallback} from 'react';
+import React, {useEffect, useCallback, useState, useMemo} from 'react';
 import {
   View,
   Text,
@@ -19,12 +19,14 @@ import {
 } from '../services/notificationService';
 import {RootStackParamList} from '../App';
 import {Alarm} from '../types/alarm';
+import {formatTimeUntil} from '../utils/dateUtils';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 
 export function HomeScreen() {
   const navigation = useNavigation<NavigationProp>();
   const {alarms, isLoading, loadAlarms, toggleAlarm} = useAlarmStore();
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     createNotificationChannel();
@@ -36,6 +38,43 @@ export function HomeScreen() {
       loadAlarms();
     }, [loadAlarms]),
   );
+
+  // 남은 시간 표시를 위한 1초 간격 업데이트
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTick(t => t + 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // 가장 가까운 활성화된 알람 찾기
+  const nextAlarm = useMemo(() => {
+    const enabledAlarms = alarms.filter(a => a.isEnabled);
+    if (enabledAlarms.length === 0) {
+      return null;
+    }
+
+    return enabledAlarms.reduce((closest, alarm) => {
+      const alarmTime = new Date(alarm.snoozeUntil || alarm.nextTriggerDate);
+      const closestTime = new Date(
+        closest.snoozeUntil || closest.nextTriggerDate,
+      );
+      return alarmTime < closestTime ? alarm : closest;
+    });
+  }, [alarms]);
+
+  const nextAlarmTimeText = useMemo(() => {
+    if (!nextAlarm) {
+      return null;
+    }
+    const targetDate = new Date(
+      nextAlarm.snoozeUntil || nextAlarm.nextTriggerDate,
+    );
+    const timeUntil = formatTimeUntil(targetDate);
+    // "N분 후" → "N분 후 울림"
+    return timeUntil.replace(/ 후$/, ' 후 울림').replace(/^곧 울림$/, '곧 울림');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextAlarm, tick]);
 
   const handleToggleAlarm = async (alarm: Alarm) => {
     if (alarm.isEnabled) {
@@ -79,6 +118,9 @@ export function HomeScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>알람</Text>
+        {nextAlarmTimeText && (
+          <Text style={styles.nextAlarmText}>{nextAlarmTimeText}</Text>
+        )}
       </View>
 
       {alarms.length === 0 ? (
@@ -130,6 +172,12 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: 'bold',
     color: '#212121',
+  },
+  nextAlarmText: {
+    fontSize: 16,
+    color: '#757575',
+    marginTop: 12,
+    marginLeft: 4,
   },
   listContent: {
     paddingBottom: 100,
