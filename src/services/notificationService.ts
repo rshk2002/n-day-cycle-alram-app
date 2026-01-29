@@ -144,9 +144,7 @@ export async function scheduleAlarmNotification(alarm: Alarm): Promise<void> {
       },
       ios: {
         sound: 'alarm_sound.mp3',
-        critical: true,
-        criticalVolume: 1.0,
-        interruptionLevel: 'critical',
+        interruptionLevel: 'timeSensitive',
         categoryId: ALARM_CATEGORY_ID,
       },
     },
