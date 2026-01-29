@@ -7,6 +7,7 @@ import {
   Vibration,
   Platform,
   StatusBar,
+  InteractionManager,
 } from 'react-native';
 import {useNavigation, useRoute, RouteProp} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -30,6 +31,7 @@ export function AlarmRingScreen() {
 
   useEffect(() => {
     let vibrationInterval: ReturnType<typeof setInterval> | null = null;
+    let interactionHandle: ReturnType<typeof InteractionManager.runAfterInteractions> | null = null;
 
     const startAlarm = () => {
       // Start alarm sound
@@ -49,10 +51,17 @@ export function AlarmRingScreen() {
       }
     };
 
-    startAlarm();
+    // Wait for screen to fully render before starting alarm
+    // This helps with cold start scenarios on Android
+    interactionHandle = InteractionManager.runAfterInteractions(() => {
+      startAlarm();
+    });
 
     return () => {
       // Cleanup
+      if (interactionHandle) {
+        interactionHandle.cancel();
+      }
       Vibration.cancel();
       stopAlarmSound();
       if (vibrationInterval) {
@@ -66,16 +75,29 @@ export function AlarmRingScreen() {
     stopAlarmSound();
   };
 
+  const navigateToHome = () => {
+    // Check if we can go back (there's a previous screen in the stack)
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      // If AlarmRing is the initial screen, reset to Home
+      navigation.reset({
+        index: 0,
+        routes: [{name: 'Home'}],
+      });
+    }
+  };
+
   const handleDismiss = async () => {
     stopAlarm();
     await handleAlarmDismiss(alarmId);
-    navigation.goBack();
+    navigateToHome();
   };
 
   const handleSnooze = async () => {
     stopAlarm();
     await handleAlarmSnooze(alarmId);
-    navigation.goBack();
+    navigateToHome();
   };
 
   const currentTime = new Date();
