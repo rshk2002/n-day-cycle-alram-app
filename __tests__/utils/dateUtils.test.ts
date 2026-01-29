@@ -290,21 +290,20 @@ describe('dateUtils', () => {
       expect(result).toMatch(/\d+일/);
     });
 
-    it('should return 0초 후 for times under 1 second', () => {
+    it('should return 곧 울림 for times under 1 second', () => {
       const now = new Date();
       const future = new Date(now.getTime() + 500); // 0.5 seconds
 
       const result = formatTimeUntil(future);
-      expect(result).toBe('0초 후');
+      expect(result).toBe('곧 울림');
     });
 
-    it('should return 0초 후 for past times (as totalSeconds is 0)', () => {
+    it('should return 곧 울림 for past times', () => {
       const now = new Date();
       const past = new Date(now.getTime() - 1000); // 1 second ago
 
       const result = formatTimeUntil(past);
-      // getTimeUntil returns 0 for past dates, and 0 < 60, so it shows "0초 후"
-      expect(result).toBe('0초 후');
+      expect(result).toBe('곧 울림');
     });
   });
 });
