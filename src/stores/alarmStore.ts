@@ -16,6 +16,8 @@ interface AlarmState {
   updateNextTrigger: (id: string) => void;
   setSnooze: (id: string, minutes: number) => void;
   clearSnooze: (id: string) => void;
+  setRinging: (id: string, isRinging: boolean) => void;
+  getRingingAlarmId: () => string | null;
 }
 
 const persistAlarms = async (alarms: Alarm[]) => {
@@ -188,5 +190,24 @@ export const useAlarmStore = create<AlarmState>((set, get) => ({
       persistAlarms(newAlarms);
       return {alarms: newAlarms};
     });
+  },
+
+  setRinging: (id: string, isRinging: boolean) => {
+    set(state => {
+      const newAlarms = state.alarms.map(alarm => {
+        if (alarm.id === id) {
+          return {...alarm, isRinging};
+        }
+        return alarm;
+      });
+      persistAlarms(newAlarms);
+      return {alarms: newAlarms};
+    });
+  },
+
+  getRingingAlarmId: () => {
+    const {alarms} = get();
+    const ringingAlarm = alarms.find(alarm => alarm.isRinging);
+    return ringingAlarm?.id || null;
   },
 }));

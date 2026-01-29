@@ -11,6 +11,7 @@ export interface Alarm {
   label?: string;
   createdAt: string;
   snoozeUntil?: string; // ISO string - if set, alarm is snoozed until this time
+  isRinging?: boolean; // true when alarm has fired and waiting for user action
 }
 
 export interface AlarmFormData {

@@ -2,7 +2,7 @@ import React, {useEffect, useState, useRef} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {AppState, AppStateStatus} from 'react-native';
-import notifee, {EventType} from '@notifee/react-native';
+import notifee, {EventType, EventDetail} from '@notifee/react-native';
 import {HomeScreen} from './screens/HomeScreen';
 import {AlarmEditScreen} from './screens/AlarmEditScreen';
 import {AlarmRingScreen} from './screens/AlarmRingScreen';
@@ -17,6 +17,7 @@ import {
 import {
   handleAlarmDismiss,
   handleAlarmSnooze,
+  handleAlarmDelivered,
 } from './services/alarmActionService';
 
 export type RootStackParamList = {
@@ -30,21 +31,37 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 // Store pending alarm ID for navigation
 let pendingAlarmId: string | null = null;
 
+// Helper to extract alarm ID from event
+function getAlarmIdFromEvent(type: EventType, detail: EventDetail): string | null {
+  const {notification, pressAction} = detail;
+
+  // FULL_SCREEN_ACTION is triggered when fullScreenAction launches the app
+  if (type === EventType.FULL_SCREEN_ACTION && notification?.id) {
+    console.log('[Event] FULL_SCREEN_ACTION:', notification.id);
+    return notification.id;
+  }
+
+  if (type === EventType.DELIVERED && notification?.id) {
+    console.log('[Event] DELIVERED:', notification.id);
+    return notification.id;
+  }
+
+  if (type === EventType.PRESS && notification?.id) {
+    console.log('[Event] PRESS:', notification.id);
+    return notification.id;
+  }
+
+  return null;
+}
+
 // Handle background events
 notifee.onBackgroundEvent(async ({type, detail}) => {
   const {notification, pressAction} = detail;
 
-  if (type === EventType.DELIVERED) {
-    if (notification?.id) {
-      // Store the alarm ID to navigate to AlarmRingScreen when app opens
-      pendingAlarmId = notification.id;
-    }
-  }
-
-  if (type === EventType.PRESS) {
-    if (notification?.id) {
-      pendingAlarmId = notification.id;
-    }
+  const alarmId = getAlarmIdFromEvent(type, detail);
+  if (alarmId) {
+    await handleAlarmDelivered(alarmId);
+    pendingAlarmId = alarmId;
   }
 
   // Handle iOS notification action buttons (dismiss/snooze) in background
@@ -64,7 +81,7 @@ function App(): React.JSX.Element {
   const [isReady, setIsReady] = useState(false);
   const [initialAlarmId, setInitialAlarmId] = useState<string | null>(null);
   const navigationRef = useRef<any>(null);
-  const {loadAlarms, updateNextTrigger} = useAlarmStore();
+  const {loadAlarms, getRingingAlarmId} = useAlarmStore();
 
   useEffect(() => {
     const initialize = async () => {
@@ -79,14 +96,23 @@ function App(): React.JSX.Element {
 
       // Check if there's a pending alarm from background event
       if (pendingAlarmId) {
+        console.log('[Init] Found pendingAlarmId:', pendingAlarmId);
         setInitialAlarmId(pendingAlarmId);
         pendingAlarmId = null;
-      }
-
-      // Check initial notification (app opened from notification)
-      const initialNotification = await notifee.getInitialNotification();
-      if (initialNotification?.notification?.id) {
-        setInitialAlarmId(initialNotification.notification.id);
+      } else {
+        // Check initial notification (app opened from notification)
+        const initialNotification = await notifee.getInitialNotification();
+        if (initialNotification?.notification?.id) {
+          console.log('[Init] Found initialNotification:', initialNotification.notification.id);
+          setInitialAlarmId(initialNotification.notification.id);
+        } else {
+          // Check if any alarm is in "ringing" state (persisted)
+          const ringingId = useAlarmStore.getState().alarms.find(a => a.isRinging)?.id;
+          if (ringingId) {
+            console.log('[Init] Found ringing alarm:', ringingId);
+            setInitialAlarmId(ringingId);
+          }
+        }
       }
 
       setIsReady(true);
@@ -98,21 +124,9 @@ function App(): React.JSX.Element {
     const unsubscribe = notifee.onForegroundEvent(async ({type, detail}) => {
       const {notification, pressAction} = detail;
 
-      if (type === EventType.DELIVERED) {
-        if (notification?.id) {
-          // Navigate to AlarmRingScreen when alarm fires in foreground
-          if (navigationRef.current) {
-            navigationRef.current.navigate('AlarmRing', {alarmId: notification.id});
-          }
-        }
-      }
-
-      if (type === EventType.PRESS) {
-        if (notification?.id) {
-          if (navigationRef.current) {
-            navigationRef.current.navigate('AlarmRing', {alarmId: notification.id});
-          }
-        }
+      const alarmId = getAlarmIdFromEvent(type, detail);
+      if (alarmId && navigationRef.current) {
+        navigationRef.current.navigate('AlarmRing', {alarmId});
       }
 
       // Handle iOS notification action buttons (dismiss/snooze) in foreground
@@ -128,22 +142,32 @@ function App(): React.JSX.Element {
     });
 
     return () => unsubscribe();
-  }, [loadAlarms, updateNextTrigger]);
+  }, [loadAlarms]);
 
-  // Handle app coming back to foreground - check for pending alarms
+  // Handle app coming back to foreground - check for pending/ringing alarms
   useEffect(() => {
-    const handleAppStateChange = (nextAppState: AppStateStatus) => {
-      if (nextAppState === 'active' && pendingAlarmId && navigationRef.current) {
-        // App came to foreground and there's a pending alarm
-        console.log('[AppState] Navigating to pending alarm:', pendingAlarmId);
-        navigationRef.current.navigate('AlarmRing', {alarmId: pendingAlarmId});
-        pendingAlarmId = null;
+    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+      if (nextAppState === 'active' && navigationRef.current) {
+        // First check pendingAlarmId (set by background event)
+        if (pendingAlarmId) {
+          console.log('[AppState] Navigating to pending alarm:', pendingAlarmId);
+          navigationRef.current.navigate('AlarmRing', {alarmId: pendingAlarmId});
+          pendingAlarmId = null;
+          return;
+        }
+
+        // Then check if any alarm is in "ringing" state (persisted)
+        const ringingAlarmId = getRingingAlarmId();
+        if (ringingAlarmId) {
+          console.log('[AppState] Found ringing alarm:', ringingAlarmId);
+          navigationRef.current.navigate('AlarmRing', {alarmId: ringingAlarmId});
+        }
       }
     };
 
     const subscription = AppState.addEventListener('change', handleAppStateChange);
     return () => subscription.remove();
-  }, []);
+  }, [getRingingAlarmId]);
 
   const handlePermissionComplete = async () => {
     await storage.set(StorageKeys.PERMISSION_REQUESTED, true);
@@ -158,17 +182,14 @@ function App(): React.JSX.Element {
     return <PermissionScreen onComplete={handlePermissionComplete} />;
   }
 
+  // If there's an initial alarm, start directly on AlarmRing screen
+  const initialRouteName = initialAlarmId ? 'AlarmRing' : 'Home';
+  const initialParams = initialAlarmId ? {alarmId: initialAlarmId} : undefined;
+
   return (
-    <NavigationContainer
-      ref={navigationRef}
-      onReady={() => {
-        // Navigate to alarm screen if app was opened from notification
-        if (initialAlarmId && navigationRef.current) {
-          navigationRef.current.navigate('AlarmRing', {alarmId: initialAlarmId});
-          setInitialAlarmId(null);
-        }
-      }}>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
+        initialRouteName={initialRouteName}
         screenOptions={{
           headerShown: false,
         }}>
@@ -183,6 +204,7 @@ function App(): React.JSX.Element {
         <Stack.Screen
           name="AlarmRing"
           component={AlarmRingScreen}
+          initialParams={initialParams}
           options={{
             presentation: 'fullScreenModal',
             gestureEnabled: false,
