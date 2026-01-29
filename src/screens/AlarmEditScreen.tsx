@@ -19,7 +19,7 @@ import {
   cancelAlarmNotification,
 } from '../services/notificationService';
 import {calculateNextTriggerDate} from '../utils/dateUtils';
-import {getCycleUnitLabel} from '../config/devConfig';
+import {getCycleUnitLabel, DEV_MODE} from '../config/devConfig';
 import {RootStackParamList} from '../App';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'AlarmEdit'>;
@@ -54,6 +54,8 @@ export function AlarmEditScreen() {
     return null;
   });
   const [showStartDatePicker, setShowStartDatePicker] = useState(false);
+  // Android에서 DEV_MODE일 때 날짜 선택 후 시간 선택을 위한 상태
+  const [showStartTimePicker, setShowStartTimePicker] = useState(false);
 
   const isEditing = !!existingAlarm;
 
@@ -129,9 +131,24 @@ export function AlarmEditScreen() {
   const handleStartDateChange = (_: any, selectedDate?: Date) => {
     if (Platform.OS === 'android') {
       setShowStartDatePicker(false);
+      // Android + DEV_MODE: 날짜 선택 후 시간 picker 표시
+      if (selectedDate && DEV_MODE) {
+        setStartDate(selectedDate);
+        setTimeout(() => setShowStartTimePicker(true), 100);
+        return;
+      }
     }
     if (selectedDate) {
       setStartDate(selectedDate);
+    }
+  };
+
+  const handleStartTimeChange = (_: any, selectedTime?: Date) => {
+    setShowStartTimePicker(false);
+    if (selectedTime && startDate) {
+      const combined = new Date(startDate);
+      combined.setHours(selectedTime.getHours(), selectedTime.getMinutes(), 0, 0);
+      setStartDate(combined);
     }
   };
 
@@ -145,11 +162,17 @@ export function AlarmEditScreen() {
     const day = date.getDate();
     const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
     const weekday = weekdays[date.getDay()];
-    const hour = date.getHours();
-    const minute = date.getMinutes().toString().padStart(2, '0');
-    const period = hour >= 12 ? '오후' : '오전';
-    const displayHour = hour % 12 || 12;
-    return `${date.getFullYear()}년 ${month}월 ${day}일 (${weekday}) ${period} ${displayHour}:${minute}`;
+
+    // 빠른 주기 모드(DEV_MODE)일 때만 시간 표시
+    if (DEV_MODE) {
+      const hour = date.getHours();
+      const minute = date.getMinutes().toString().padStart(2, '0');
+      const period = hour >= 12 ? '오후' : '오전';
+      const displayHour = hour % 12 || 12;
+      return `${date.getFullYear()}년 ${month}월 ${day}일 (${weekday}) ${period} ${displayHour}:${minute}`;
+    }
+
+    return `${date.getFullYear()}년 ${month}월 ${day}일 (${weekday})`;
   };
 
   return (
@@ -178,9 +201,10 @@ export function AlarmEditScreen() {
               value={time}
               mode="time"
               is24Hour={false}
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              display={Platform.OS === 'ios' ? 'spinner' : 'spinner'}
               onChange={handleTimeChange}
               style={styles.timePicker}
+              themeVariant="light"
             />
           )}
         </View>
@@ -238,10 +262,21 @@ export function AlarmEditScreen() {
           {showStartDatePicker && (
             <DateTimePicker
               value={startDate || new Date()}
-              mode="datetime"
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              mode={Platform.OS === 'ios' && DEV_MODE ? 'datetime' : 'date'}
+              display="spinner"
               onChange={handleStartDateChange}
               style={styles.dateTimePicker}
+              themeVariant="light"
+            />
+          )}
+          {/* Android DEV_MODE: 날짜 선택 후 시간 선택 */}
+          {showStartTimePicker && Platform.OS === 'android' && (
+            <DateTimePicker
+              value={startDate || new Date()}
+              mode="time"
+              display="spinner"
+              onChange={handleStartTimeChange}
+              themeVariant="light"
             />
           )}
         </View>
