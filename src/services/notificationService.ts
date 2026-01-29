@@ -4,6 +4,7 @@ import notifee, {
   TimestampTrigger,
   AndroidCategory,
   AuthorizationStatus,
+  AlarmType,
 } from '@notifee/react-native';
 import {Platform} from 'react-native';
 import {Alarm} from '../types/alarm';
@@ -37,6 +38,16 @@ export async function requestPermissions(): Promise<boolean> {
 
   if (settings.authorizationStatus === AuthorizationStatus.DENIED) {
     return false;
+  }
+
+  // Android: 정확한 알람 권한 확인 및 요청
+  if (Platform.OS === 'android') {
+    const batteryOptimizationEnabled =
+      await notifee.isBatteryOptimizationEnabled();
+    if (batteryOptimizationEnabled) {
+      // 배터리 최적화 비활성화 요청 (선택적)
+      await notifee.openBatteryOptimizationSettings();
+    }
   }
 
   return true;
@@ -75,9 +86,10 @@ export async function scheduleAlarmNotification(alarm: Alarm): Promise<void> {
   const trigger: TimestampTrigger = {
     type: TriggerType.TIMESTAMP,
     timestamp: triggerDate.getTime(),
-    alarmManager: {
+    alarmManager: Platform.OS === 'android' ? {
       allowWhileIdle: true,
-    },
+      type: AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE,
+    } : undefined,
   };
 
   const timeString = formatTime(alarm.time.hour, alarm.time.minute);
