@@ -5,6 +5,7 @@ import notifee, {
   AndroidCategory,
   AuthorizationStatus,
   AlarmType,
+  IOSNotificationCategoryAction,
 } from '@notifee/react-native';
 import {Platform} from 'react-native';
 import {Alarm} from '../types/alarm';
@@ -13,6 +14,11 @@ import {getCycleUnitLabel} from '../config/devConfig';
 
 const CHANNEL_ID = 'alarm-channel';
 const FOREGROUND_CHANNEL_ID = 'alarm-foreground-channel';
+const ALARM_CATEGORY_ID = 'alarm-category';
+
+// iOS action identifiers
+export const ALARM_ACTION_DISMISS = 'dismiss';
+export const ALARM_ACTION_SNOOZE = 'snooze';
 
 export async function createNotificationChannel(): Promise<void> {
   if (Platform.OS === 'android') {
@@ -30,6 +36,26 @@ export async function createNotificationChannel(): Promise<void> {
       name: '알람 서비스',
       importance: AndroidImportance.LOW,
     });
+  }
+
+  // iOS: Create notification category with actions
+  if (Platform.OS === 'ios') {
+    await notifee.setNotificationCategories([
+      {
+        id: ALARM_CATEGORY_ID,
+        actions: [
+          {
+            id: ALARM_ACTION_DISMISS,
+            title: '해제',
+            destructive: true,
+          },
+          {
+            id: ALARM_ACTION_SNOOZE,
+            title: '5분 후 다시 알림',
+          },
+        ] as IOSNotificationCategoryAction[],
+      },
+    ]);
   }
 }
 
@@ -117,9 +143,11 @@ export async function scheduleAlarmNotification(alarm: Alarm): Promise<void> {
         autoCancel: false,
       },
       ios: {
-        sound: 'default',
+        sound: 'alarm_sound.mp3',
         critical: true,
-        interruptionLevel: 'timeSensitive',
+        criticalVolume: 1.0,
+        interruptionLevel: 'critical',
+        categoryId: ALARM_CATEGORY_ID,
       },
     },
     trigger,

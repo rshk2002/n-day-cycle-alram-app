@@ -13,9 +13,9 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../App';
 import {useAlarmStore} from '../stores/alarmStore';
 import {formatTime} from '../utils/dateUtils';
-import {scheduleAlarm} from '../services/notificationService';
 import {playAlarmSound, stopAlarmSound} from '../services/soundService';
 import {getCycleUnitLabel} from '../config/devConfig';
+import {handleAlarmDismiss, handleAlarmSnooze} from '../services/alarmActionService';
 
 type AlarmRingRouteProp = RouteProp<RootStackParamList, 'AlarmRing'>;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -24,12 +24,12 @@ export function AlarmRingScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<AlarmRingRouteProp>();
   const {alarmId} = route.params;
-  const {alarms, updateNextTrigger, setSnooze} = useAlarmStore();
+  const {alarms} = useAlarmStore();
 
   const alarm = alarms.find(a => a.id === alarmId);
 
   useEffect(() => {
-    let vibrationInterval: NodeJS.Timeout | null = null;
+    let vibrationInterval: ReturnType<typeof setInterval> | null = null;
 
     const startAlarm = () => {
       // Start alarm sound
@@ -68,39 +68,13 @@ export function AlarmRingScreen() {
 
   const handleDismiss = async () => {
     stopAlarm();
-    if (alarm) {
-      updateNextTrigger(alarmId);
-      // Schedule next alarm
-      const updatedAlarms = useAlarmStore.getState().alarms;
-      const updatedAlarm = updatedAlarms.find(a => a.id === alarmId);
-      if (updatedAlarm && updatedAlarm.isEnabled) {
-        await scheduleAlarm(updatedAlarm);
-      }
-    }
+    await handleAlarmDismiss(alarmId);
     navigation.goBack();
   };
 
   const handleSnooze = async () => {
     stopAlarm();
-    const SNOOZE_MINUTES = 5;
-
-    if (alarm) {
-      // Set snooze state
-      setSnooze(alarmId, SNOOZE_MINUTES);
-
-      // Schedule a temporary notification for snooze
-      const snoozeTime = new Date();
-      snoozeTime.setMinutes(snoozeTime.getMinutes() + SNOOZE_MINUTES);
-
-      await scheduleAlarm({
-        ...alarm,
-        time: {
-          hour: snoozeTime.getHours(),
-          minute: snoozeTime.getMinutes(),
-        },
-        nextTriggerDate: snoozeTime.toISOString(),
-      });
-    }
+    await handleAlarmSnooze(alarmId);
     navigation.goBack();
   };
 

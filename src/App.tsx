@@ -1,18 +1,23 @@
 import React, {useEffect, useState, useRef} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
-import {
-  createNativeStackNavigator,
-  NativeStackNavigationProp,
-} from '@react-navigation/native-stack';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {AppState, AppStateStatus} from 'react-native';
 import notifee, {EventType} from '@notifee/react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {HomeScreen} from './screens/HomeScreen';
 import {AlarmEditScreen} from './screens/AlarmEditScreen';
 import {AlarmRingScreen} from './screens/AlarmRingScreen';
 import {PermissionScreen} from './screens/PermissionScreen';
 import {useAlarmStore} from './stores/alarmStore';
 import {storage, StorageKeys} from './utils/storage';
-import {checkPermissions} from './services/notificationService';
+import {
+  checkPermissions,
+  ALARM_ACTION_DISMISS,
+  ALARM_ACTION_SNOOZE,
+} from './services/notificationService';
+import {
+  handleAlarmDismiss,
+  handleAlarmSnooze,
+} from './services/alarmActionService';
 
 export type RootStackParamList = {
   Home: undefined;
@@ -27,17 +32,29 @@ let pendingAlarmId: string | null = null;
 
 // Handle background events
 notifee.onBackgroundEvent(async ({type, detail}) => {
+  const {notification, pressAction} = detail;
+
   if (type === EventType.DELIVERED) {
-    const {notification} = detail;
     if (notification?.id) {
       // Store the alarm ID to navigate to AlarmRingScreen when app opens
       pendingAlarmId = notification.id;
     }
   }
+
   if (type === EventType.PRESS) {
-    const {notification} = detail;
     if (notification?.id) {
       pendingAlarmId = notification.id;
+    }
+  }
+
+  // Handle iOS notification action buttons (dismiss/snooze) in background
+  if (type === EventType.ACTION_PRESS && notification?.id && pressAction?.id) {
+    console.log('[Background] Action pressed:', pressAction.id);
+
+    if (pressAction.id === ALARM_ACTION_DISMISS) {
+      await handleAlarmDismiss(notification.id);
+    } else if (pressAction.id === ALARM_ACTION_SNOOZE) {
+      await handleAlarmSnooze(notification.id);
     }
   }
 });
@@ -78,9 +95,10 @@ function App(): React.JSX.Element {
     initialize();
 
     // Handle foreground events
-    const unsubscribe = notifee.onForegroundEvent(({type, detail}) => {
+    const unsubscribe = notifee.onForegroundEvent(async ({type, detail}) => {
+      const {notification, pressAction} = detail;
+
       if (type === EventType.DELIVERED) {
-        const {notification} = detail;
         if (notification?.id) {
           // Navigate to AlarmRingScreen when alarm fires in foreground
           if (navigationRef.current) {
@@ -88,18 +106,44 @@ function App(): React.JSX.Element {
           }
         }
       }
+
       if (type === EventType.PRESS) {
-        const {notification} = detail;
         if (notification?.id) {
           if (navigationRef.current) {
             navigationRef.current.navigate('AlarmRing', {alarmId: notification.id});
           }
         }
       }
+
+      // Handle iOS notification action buttons (dismiss/snooze) in foreground
+      if (type === EventType.ACTION_PRESS && notification?.id && pressAction?.id) {
+        console.log('[Foreground] Action pressed:', pressAction.id);
+
+        if (pressAction.id === ALARM_ACTION_DISMISS) {
+          await handleAlarmDismiss(notification.id);
+        } else if (pressAction.id === ALARM_ACTION_SNOOZE) {
+          await handleAlarmSnooze(notification.id);
+        }
+      }
     });
 
     return () => unsubscribe();
   }, [loadAlarms, updateNextTrigger]);
+
+  // Handle app coming back to foreground - check for pending alarms
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: AppStateStatus) => {
+      if (nextAppState === 'active' && pendingAlarmId && navigationRef.current) {
+        // App came to foreground and there's a pending alarm
+        console.log('[AppState] Navigating to pending alarm:', pendingAlarmId);
+        navigationRef.current.navigate('AlarmRing', {alarmId: pendingAlarmId});
+        pendingAlarmId = null;
+      }
+    };
+
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    return () => subscription.remove();
+  }, []);
 
   const handlePermissionComplete = async () => {
     await storage.set(StorageKeys.PERMISSION_REQUESTED, true);
