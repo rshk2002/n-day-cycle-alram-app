@@ -181,6 +181,11 @@ export function formatTimeUntil(
 ): string {
   const {days, hours, minutes, seconds, totalSeconds} = getTimeUntil(targetDate);
 
+  // 이미 지났거나 0초면 "곧 울림" 반환
+  if (totalSeconds <= 0) {
+    return '곧 울림';
+  }
+
   // 1분 미만이면 초 단위 표시
   if (totalSeconds < 60) {
     return `${seconds}초 후`;
